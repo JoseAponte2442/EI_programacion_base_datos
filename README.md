@@ -60,7 +60,7 @@ La solución integra los componentes desarrollados hasta el corte para proteger 
 |                                                                                   |
 +-----------------------------------------------------------------------------------+
 
-
+```
 # Actividad 2. Diseño de la estrategia de copias de seguridad (`BD_NovaMarket`)
 
 ## 1. Contexto y objetivo
