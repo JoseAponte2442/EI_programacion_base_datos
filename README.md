@@ -61,54 +61,28 @@ La solución integra los componentes desarrollados hasta el corte para proteger 
 +-----------------------------------------------------------------------------------+
 
 ```
-# Actividad 2. Diseño de la estrategia de copias de seguridad (`BD_NovaMarket`)
+## Actividad 2. Diseño de la estrategia de copias de seguridad
 
-## 1. Contexto y objetivo
-La organización **NovaMarket S.A.C.** gestiona sus operaciones comerciales diarias (clientes, catálogo de productos, emisión de pedidos, control de inventario y auditoría de precios) sobre la base de datos transaccional **`BD_NovaMarket`** en **Microsoft SQL Server**. 
+### 1. Estrategia de copias de seguridad para `BD_NovaMarket`
 
-Con base en el diagnóstico de riesgos elaborado en la **Actividad 1**, se diseña una estrategia razonada y reproducible de copias de seguridad bajo el modelo de recuperación **`FULL`**, orientada a garantizar la continuidad del servicio, minimizar la pérdida de datos (RPO) y reducir los tiempos de recuperación (RTO) frente a fallos operativos, lógicos, de hardware o desastres físicos.
+Para proteger `BD_NovaMarket` y mantener coherencia con los activos críticos y riesgos identificados en la Actividad 1 (**NovaMarket S.A.C.**), la estrategia combina tres tipos de respaldo bajo el modo de recuperación `FULL`:
 
----
+* **Copia completa (`FULL`):** respalda la base de datos íntegra (`Clientes`, `Productos`, `Pedidos`, `DetallePedido`, `AuditoriaProductos` y sus objetos asociados) de forma semanal (por ejemplo, cada domingo) y antes de cambios relevantes. Responde principalmente a fallos de hardware/almacenamiento y desastres físicos al establecer una base íntegra de partida.
+* **Copia diferencial (`DIFFERENTIAL`):** respalda únicamente los datos modificados desde la última copia completa, ejecutándose diariamente al cierre de operaciones. Acorta los tiempos de recuperación ante fallos de almacenamiento o corrupción lógica sin tener que reaplicar todos los registros de log de la semana.
+* **Copia de registro de transacciones (`LOG`):** respalda el log de transacciones cada 2 horas en horario comercial (y permite restaurar hasta un punto específico). Responde directamente a modificaciones incorrectas (`UPDATE`/`DELETE` mal filtrados) o errores operativos recientes, minimizando la pérdida de datos en tablas críticas de ventas, stock y auditoría.
+* **Resguardo externo y control de integridad:** las copias se almacenan fuera de la ruta principal del servidor y se validan mediante comprobación de integridad para mitigar riesgos de ransomware y corrupción lógica.
 
-## 2. Estrategia razonada de copias de seguridad
+### 2. Procedimiento reproducible en SSMS
 
-La estrategia combina respaldos completos, diferenciales y de registro de transacciones, complementados con controles de verificación de integridad y aislamiento de almacenamiento:
+Siguiendo la dinámica de trabajo en SQL Server Management Studio (SSMS) vista en clase —conectarse a la instancia, ubicar la base de datos en el *Explorador de objetos* y usar el menú contextual en **Tareas** (*Tasks*) o un editor de consultas— el procedimiento se ejecuta de la siguiente manera:
 
-| Tipo de copia | Qué se respalda | Cuándo se ejecuta | Por qué responde a los riesgos identificados (Actividad 1) |
-| :--- | :--- | :--- | :--- |
-| **Copia Completa (`FULL`)** | Base de datos completa `BD_NovaMarket` (archivos físicos `.mdf`/`.ndf`, estructura de tablas `Clientes`, `Productos`, `Pedidos`, `DetallePedido` y `AuditoriaProductos`, vistas como `vw_ResumenVentas`, índices, procedimientos, triggers y porción activa del log). | **Semanalmente** (domingos en ventana de baja demanda operativa) y antes de mantenimientos o cambios estructurales mayores. | Establece la línea base íntegra para reconstruir la base de datos ante **fallo de hardware/almacenamiento** o **desastres físicos**, permitiendo mantener copias fuera de la infraestructura local principal. |
-| **Copia Diferencial (`DIFFERENTIAL`)** | Únicamente las extensiones de datos modificadas desde la última copia `FULL` ejecutada. | **Diariamente** al cierre de las operaciones comerciales. | Acelera el proceso de restauración ante un **fallo de hardware/almacenamiento** o **corrupción lógica**, evitando reaplicar todos los logs de la semana completa desde el último respaldo `FULL`. |
-| **Copia de Log de Transacciones (`TRANSACTION LOG`)** | Segmentos activos del registro de transacciones (`.ldf`) generados desde el último respaldo de log, permitiendo además controlar el crecimiento del archivo de log. | **Cada 2 horas** durante el horario de atención comercial (además de un respaldo de cola / *Tail-Log* previo a cualquier restauración). | Habilita la recuperación puntual (*Point-in-Time*) para revertir **modificaciones incorrectas (`DELETE` / `UPDATE`)** o errores humanos recientes sin perder las ventas válidas posteriores. |
-| **Verificación de integridad y resguardo aislado** | Validación mediante suma de comprobación (`CHECKSUM`), verificación de legibilidad del respaldo, diagnóstico lógico de páginas y almacenamiento en ruta protegida/externa. | **Inmediatamente después** de cada respaldo (verificación) y mediante políticas de retención externa. | Mitiga **error de software o corrupción lógica** al detectar páginas dañadas antes de necesitar el respaldo, y protege contra **virus o malware (Ransomware)** al aislar las copias de los discos locales del servidor. |
+1. Conectarse a la instancia de SQL Server en SSMS y localizar `BD_NovaMarket` dentro de *Bases de datos* (*Databases*).
+2. Verificar en las propiedades de `BD_NovaMarket` que el modo de recuperación esté configurado en `FULL`.
+3. Hacer clic derecho sobre `BD_NovaMarket`, entrar en **Tareas** (*Tasks*) y seleccionar la opción de copia de seguridad para generar el archivo de respaldo (`.bak` o `.trn`) en la ruta definida, activando la verificación al finalizar.
+4. En caso de respaldar o replicar datos de tablas específicas para pruebas o cortes puntuales, aplicar las buenas prácticas revisadas en el curso: evitar `SELECT ... INTO` en producción por el bloqueo que genera en las tablas del sistema y optar por crear la tabla destino y cargarla con `INSERT INTO ... SELECT ...`, o emplear los asistentes de importación/exportación de SSMS según corresponda.
 
----
+### 3. Evidencias de la copia de seguridad
 
-## 3. Procedimiento reproducible en SQL Server Management Studio (SSMS)
-
-Para garantizar que el procedimiento sea estandarizado y reproducible por el equipo de administración de base de datos, se utiliza la interfaz gráfica y asistentes nativos de **SQL Server Management Studio (SSMS)**:
-
-### Paso 1: Conexión y verificación del modelo de recuperación
-1. Iniciar **SQL Server Management Studio (SSMS)** y conectarse a la instancia correspondiente en el *Object Explorer*.
-2. Expandir el nodo **Databases**, ubicar **`BD_NovaMarket`**, hacer clic derecho y seleccionar **Properties**.
-3. En la sección **Options**, confirmar que el parámetro **Recovery model** esté configurado en **`Full`** (requisito indispensable para realizar copias del registro de transacciones y recuperación puntual).
-
-### Paso 2: Ejecución del asistente de copia de seguridad (`Back Up Database`)
-1. En el *Object Explorer*, hacer clic derecho sobre **`BD_NovaMarket`** -> **Tasks** -> **Back Up...**.
-2. En la pestaña **General**:
-   * **Database:** verificar que esté seleccionada `BD_NovaMarket`.
-   * **Recovery model:** confirmar visualización en `FULL`.
-   * **Backup type:** seleccionar **`Full`** para la copia base semanal (o **`Differential`** / **`Transaction Log`** según corresponda al cronograma).
-   * **Backup component:** seleccionar **`Database`**.
-   * **Destination:** seleccionar **Disk** y especificar la ruta protegida donde se almacenará el archivo (`.bak` para copias completas/diferenciales y `.trn` para copias de log), identificándolo con fecha y tipo de respaldo.
-3. En la pestaña **Media Options**:
-   * Seleccionar la opción de sobrescritura o anexado según la política del medio (por ejemplo, *Back up to a new media set, and erase all existing backup sets* para archivos individuales por corte).
-   * En la sección **Reliability**, marcar las casillas **Verify backup when finished** y **Perform checksum before writing to media**.
-4. En la pestaña **Backup Options**:
-   * Asignar un nombre descriptivo en **Name** (ejemplo: `BD_NovaMarket - Respaldo Completo`) y configurar la compresión si la edición del motor lo permite.
-5. Hacer clic en **OK** para iniciar la ejecución y esperar el mensaje de confirmación del asistente (*The backup of database 'BD_NovaMarket' completed successfully*).
-
-### Paso 3: Consideraciones operativas para respaldos de tablas o cortes específicos
-* Cuando se requiera extraer o respaldar datos puntuales de tablas específicas hacia otra base de datos de contingencia o auditoría, utilizar el asistente **Tasks -> Import Data... / Export Data...** (*SQL Server Import and Export Wizard*), verificando el mapeo de columnas y restricciones de integridad referencial (`PK`, `FK`, `UNIQUE`, `CHECK`).
-* Evitar operaciones que generen bloqueos innecesarios sobre tablas del sistema durante horarios pico de ventas y validar siempre el conteo de registros críticos (`Clientes`, `Productos`, `Pedidos`, `DetallePedido`, `AuditoriaProductos`).
-
----
+* **Evidencia de ejecución:** captura de SSMS mostrando el proceso completado sin errores (en el asistente o en la pestaña *Messages* al ejecutar la copia).
+* **Evidencia del archivo generado:** captura de la carpeta de destino donde se visualice el archivo de respaldo creado con su fecha, hora y tamaño.
+* **Evidencia de validación:** captura comprobando que el respaldo es válido y que las tablas principales de `BD_NovaMarket` mantienen su integridad y conteo de registros tras la operación.
