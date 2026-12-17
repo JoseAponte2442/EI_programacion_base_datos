@@ -86,3 +86,71 @@ Siguiendo la dinámica de trabajo en SQL Server Management Studio (SSMS) vista e
 * **Evidencia de ejecución:** captura de SSMS mostrando el proceso completado sin errores (en el asistente o en la pestaña *Messages* al ejecutar la copia).
 * **Evidencia del archivo generado:** captura de la carpeta de destino donde se visualice el archivo de respaldo creado con su fecha, hora y tamaño.
 * **Evidencia de validación:** captura comprobando que el respaldo es válido y que las tablas principales de `BD_NovaMarket` mantienen su integridad y conteo de registros tras la operación.
+
+
+
+### Actividad 4:
+**Responsable:** Matias Manuel Solano Pino
+
+Para demostrar que la estrategia de respaldo funciona de manera real y reproducible, se ejecutó un ciclo completo de contingencia controlada sobre la base de datos **`EmpresaComercialDB`** (configurada en modo de recuperación `FULL`):
+
+#### 1. Preparación y estado inicial
+* Se creó la base de datos `EmpresaComercialDB` con las tablas `dbo.Clientes`, `dbo.Productos` y `dbo.Operaciones`, cargando **5 registros de prueba** en cada tabla.
+* Se generó un respaldo completo inicial en `C:\Backups\EmpresaComercialDB_FULL.bak`:
+  ```sql
+  BACKUP DATABASE EmpresaComercialDB
+  TO DISK = 'C:\Backups\EmpresaComercialDB_FULL.bak'
+  WITH INIT, NAME = 'Respaldo FULL Inicial';
+  ```
+* Se ejecutaron consultas de validación para documentar los conteos antes del incidente (`5` registros por tabla) y registrar la fecha/hora exacta previa al error:
+  ```sql
+  SELECT 'Clientes' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Clientes
+  UNION ALL
+  SELECT 'Productos', COUNT(*) FROM dbo.Productos
+  UNION ALL
+  SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
+
+  SELECT GETDATE() AS HoraAntesDelIncidente;
+  ```
+
+#### 2. Simulación del incidente controlado
+* Se simuló un error operativo frecuente ejecutando un borrado accidental sin cláusula `WHERE` y se verificó la pérdida de datos (`0` filas en `dbo.Operaciones`):
+  ```sql
+  DELETE FROM dbo.Operaciones;
+
+  SELECT 'Operaciones' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Operaciones;
+  ```
+
+#### 3. Procedimiento de restauración
+Desde la base `master`, se ejecutaron los siguientes pasos para cerrar conexiones activas, restaurar los datos desde el respaldo `FULL` y devolver la base a modo multiusuario:
+```sql
+USE master;
+GO
+
+ALTER DATABASE EmpresaComercialDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+GO
+
+RESTORE DATABASE EmpresaComercialDB
+FROM DISK = 'C:\Backups\EmpresaComercialDB_FULL.bak'
+WITH RECOVERY, REPLACE;
+GO
+
+ALTER DATABASE EmpresaComercialDB SET MULTI_USER;
+GO
+```
+
+#### 4. Verificación final
+* Se validó la integridad física y lógica de la base de datos con `DBCC CHECKDB` y se repitieron las consultas de conteo, comprobando que `dbo.Operaciones` recuperó sus **5 registros** exactamente como estaban antes del incidente:
+  ```sql
+  USE EmpresaComercialDB;
+  GO
+
+  DBCC CHECKDB ('EmpresaComercialDB') WITH NO_INFOMSGS;
+
+  SELECT 'Clientes' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Clientes
+  UNION ALL
+  SELECT 'Productos', COUNT(*) FROM dbo.Productos
+  UNION ALL
+  SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
+  ```
+
