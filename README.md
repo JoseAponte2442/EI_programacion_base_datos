@@ -1,5 +1,17 @@
 # Actividad 1. Diagnóstico integral y riesgos organizacionales
 
+
+## Integrantes del equipo
+
+| N° | Nombre completo                      | Correo institucional  | Aporte |
+|----|--------------------------------------|-----------------------|--------|
+| 1  | Imanol Ponce de León                 | 76221830@mail.isil.pe |  100%  |
+| 2  | Jose Manuel Aponte Tanta             | 75619512@mail.isil.pe |  100%  |
+| 3  | Andrés Francisco Pimentel Saldaña    | 73213777@mail.isil.pe |  100%    |
+| 4  | Jhonn Paul Ccasani Enciso            | 44061898@mail.isil.pe |  0%    |
+| 5  | Matias Manuel Solano Pinto           | 74363124@mail.isil.com |  100%    |
+
+
 ## 1. Diagnóstico del caso organizacional
 La organización **NovaMarket S.A.C.** administra sus operaciones comerciales —registro de clientes, gestión de catálogo de productos, emisión de pedidos y control de inventario— mediante una base de datos transaccional en **Microsoft SQL Server** denominada `BD_NovaMarket`. 
 
@@ -153,4 +165,25 @@ GO
   UNION ALL
   SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
   ```
+
+
+#### Evidencias de la Actividad 4
+
+
+**1. Estado antes del incidente**
+![Estado inicial](<img width="1487" height="907" alt="image" src="https://github.com/user-attachments/assets/d352ed8b-81e8-45a8-b3d1-6d0487822486" />
+)
+
+**2. Incidente simulado (DELETE sin WHERE)**
+![Incidente](<img width="1485" height="907" alt="image" src="https://github.com/user-attachments/assets/94d56af7-a78b-4d67-9197-07b38027d852" />
+)
+
+**3. Restauración exitosa**
+![Restauración](<img width="1489" height="912" alt="image" src="https://github.com/user-attachments/assets/eaa84d46-db1d-49e7-a1e2-5cace4fbc9d4" />
+)
+
+**4. Verificación final y conteos recuperados**
+![Verificación](<img width="1485" height="914" alt="image" src="https://github.com/user-attachments/assets/218c0f5c-8900-4283-addf-0cfb6106f910" />
+)
+  
 
