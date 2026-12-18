@@ -188,18 +188,18 @@ GO
 
 ### Desde la interfaz de SSMS 22
 
-1. Conectarse a la instancia en SSMS 22 y abrir **Bases de datos (*Databases*)** en el Explorador de objetos.
-2. Clic derecho en **`BD_NovaMarket`** y entrar a **Propiedades (*Properties*)**.
-3. Ir a **Opciones (*Options*)** en el menú de la izquierda.
-4. En **Modo de recuperación (*Recovery model*)**, revisar que salga **Completa (*Full*)** (si sale otro, cambiarlo) y darle a **Aceptar (*OK*)**.
+1. Conectarse a la instancia en SSMS 22 y abrir **Bases de datos** en el Explorador de objetos.
+2. Clic derecho en **`BD_NovaMarket`** y entrar a **Propiedades**.
+3. Ir a **Opciones** en el menú de la izquierda.
+4. En **Modo de recuperación**, revisar que salga **Completa** (si sale otro, cambiarlo) y darle a **Aceptar**.
 
 ## 5. Evidencias
 
-* **Resultado en T-SQL:** captura de SSMS 22 mostrando `BD_NovaMarket`, `FULL` y `ONLINE` en la pestaña *Results*, y el mensaje sin errores en *Messages*.
+* **Resultado en T-SQL:** captura de SSMS 22 mostrando `BD_NovaMarket`, `FULL` y `ONLINE` en la pestaña *Resultados*, y el mensaje sin errores en *Mensajes*.
 
 resultado 1:
 
-* **Propiedades en SSMS 22:** captura de *Database Properties → Options* con **Recovery model** en **Full**.
+* **Propiedades en SSMS 22:** captura de *Propiedades de Bases de Datos → Opciones* con **Modo de recuperación** en **Completo**.
 
 resultado 2:
 
