@@ -73,35 +73,54 @@ La solución integra los componentes desarrollados hasta el corte para proteger 
 +-----------------------------------------------------------------------------------+
 
 ```
-# Actividad 2. Diseño de la estrategia de copias de seguridad
+# Estrategia y Respaldos SQL Server — `BD_NovaMarket`
 
-### 1. Estrategia de copias de seguridad para `BD_NovaMarket`
+Estrategia de continuidad operativa y script T-SQL reproducible (`scripts/backup_bd_novamarket.sql`) para respaldar y auditar **`BD_NovaMarket`** en **SQL Server** mediante copias **FULL**, **DIFFERENTIAL** y **TRANSACTION LOG** con `CHECKSUM` y trazabilidad en `msdb`.
 
-Para proteger `BD_NovaMarket` y mantener coherencia con los activos críticos y riesgos identificados en la Actividad 1 (**NovaMarket S.A.C.**), la estrategia combina tres tipos de respaldo bajo el modo de recuperación `FULL`:
+## 1. Estrategia de Respaldo
 
-* **Copia completa (`FULL`):** respalda la base de datos íntegra (`Clientes`, `Productos`, `Pedidos`, `DetallePedido`, `AuditoriaProductos` y sus objetos asociados) de forma semanal (por ejemplo, cada domingo) y antes de cambios relevantes. Responde principalmente a fallos de hardware/almacenamiento y desastres físicos al establecer una base íntegra de partida.
-* **Copia diferencial (`DIFFERENTIAL`):** respalda únicamente los datos modificados desde la última copia completa, ejecutándose diariamente al cierre de operaciones. Acorta los tiempos de recuperación ante fallos de almacenamiento o corrupción lógica sin tener que reaplicar todos los registros de log de la semana.
-* **Copia de registro de transacciones (`LOG`):** respalda el log de transacciones cada 2 horas en horario comercial (y permite restaurar hasta un punto específico). Responde directamente a modificaciones incorrectas (`UPDATE`/`DELETE` mal filtrados) o errores operativos recientes, minimizando la pérdida de datos en tablas críticas de ventas, stock y auditoría.
-* **Resguardo externo y control de integridad:** las copias se almacenan fuera de la ruta principal del servidor y se validan mediante comprobación de integridad para mitigar riesgos de ransomware y corrupción lógica.
+* **Alcance:** Base de datos `BD_NovaMarket` (datos y registro de transacciones en modo `FULL`; se recomienda complementar semanalmente con `master` y `msdb`).
+* **Combinación elegida:** `FULL` + `DIFFERENTIAL` + `TRANSACTION LOG` para equilibrar almacenamiento, tiempo de copia y velocidad de restauración.
 
-### 2. Procedimiento reproducible en SSMS
+### Frecuencia y retención
 
-Siguiendo la dinámica de trabajo en SQL Server Management Studio (SSMS) vista en clase —conectarse a la instancia, ubicar la base de datos en el *Explorador de objetos* y usar el menú contextual en **Tareas** (*Tasks*) o un editor de consultas— el procedimiento se ejecuta de la siguiente manera:
+| Tipo | Frecuencia | Horario | Retención | Propósito |
+| :--- | :--- | :--- | :--- | :--- |
+| **FULL** (`.bak`) | Semanal | Domingo `02:00 AM` | 4 semanas | Línea base íntegra de recuperación. |
+| **DIFFERENTIAL** (`.bak`) | Cada 12 h | Lun–Sáb `02:00` y `14:00` | 7 días | Acota cambios acumulados y acelera el RTO. |
+| **LOG** (`.trn`) | Cada 15 min | Continuo (24/7) | 48 horas | Recuperación a un punto exacto (RPO ≤ 15 min). |
 
-1. Conectarse a la instancia de SQL Server en SSMS y localizar `BD_NovaMarket` dentro de *Bases de datos* (*Databases*).
-2. Verificar en las propiedades de `BD_NovaMarket` que el modo de recuperación esté configurado en `FULL`.
-3. Hacer clic derecho sobre `BD_NovaMarket`, entrar en **Tareas** (*Tasks*) y seleccionar la opción de copia de seguridad para generar el archivo de respaldo (`.bak` o `.trn`) en la ruta definida, activando la verificación al finalizar.
-4. En caso de respaldar o replicar datos de tablas específicas para pruebas o cortes puntuales, aplicar las buenas prácticas revisadas en el curso: evitar `SELECT ... INTO` en producción por el bloqueo que genera en las tablas del sistema y optar por crear la tabla destino y cargarla con `INSERT INTO ... SELECT ...`, o emplear los asistentes de importación/exportación de SSMS según corresponda.
+> *Nota:* Para demostrar toda la cadena en una sola corrida reproducible, el script ejecuta secuencialmente `FULL` → `DIFF` → `LOG`.
 
-### 3. Evidencias de la copia de seguridad
+### Riesgos mitigados (RPO / RTO)
 
-* **Evidencia de ejecución:** captura de SSMS mostrando el proceso completado sin errores (en el asistente o en la pestaña *Messages* al ejecutar la copia).
-* **Evidencia del archivo generado:** captura de la carpeta de destino donde se visualice el archivo de respaldo creado con su fecha, hora y tamaño.
-* **Evidencia de validación:** captura comprobando que el respaldo es válido y que las tablas principales de `BD_NovaMarket` mantienen su integridad y conteo de registros tras la operación.
+| Riesgo | Mitigación | RPO | RTO |
+| :--- | :--- | :---: | :---: |
+| **Fallo de servidor / disco** | Cadena `FULL + DIFF + LOG` fuera de la unidad de datos | ≤ 15 min | ≤ 1 h |
+| **Corrupción de páginas** | Validación con `CHECKSUM` en cada respaldo | ≤ 12 h | ≤ 45 min |
+| **Borrado/actualización accidental** | Restauración de `LOG` hasta antes del fallo | ≤ 15 min | ≤ 30 min |
 
+## 2. Flujo del Script (`backup_bd_novamarket.sql`)
 
+0. **Diagnóstico:** Verifica instancia, `InstanceDefaultBackupPath`, `recovery_model_desc`, `state_desc` (`ONLINE`) y ausencia de transacciones abiertas (`@@TRANCOUNT`).
+1. **FULL:** Genera `BD_NovaMarket_FULL_<GUID>.bak` con `CHECKSUM` e `INIT`.
+2. **DIFFERENTIAL:** Genera `BD_NovaMarket_DIFF_<GUID>.bak` con `CHECKSUM`.
+3. **TRANSACTION LOG:** Genera `BD_NovaMarket_LOG_<GUID>.trn` si la BD está en `FULL` o `BULK_LOGGED` (si está en `SIMPLE`, avisa y omite).
+4. **Auditoría (`msdb`):** Consulta los últimos 15 respaldos en `backupset` y `backupmediafamily` para validar rutas y continuidad de **LSN** (`D`, `I`, `L`).
 
+## 3. Ejecución y Restauración
 
+**Ejecutar respaldo:**
+```bash
+sqlcmd -S <SERVIDOR> -E -i scripts/backup_bd_novamarket.sql
+```
+
+**Orden de restauración ante fallo:**
+```sql
+RESTORE DATABASE [BD_NovaMarket] FROM DISK = N'<ruta>\BD_NovaMarket_FULL_<GUID>.bak' WITH NORECOVERY, CHECKSUM, REPLACE;
+RESTORE DATABASE [BD_NovaMarket] FROM DISK = N'<ruta>\BD_NovaMarket_DIFF_<GUID>.bak' WITH NORECOVERY, CHECKSUM;
+RESTORE LOG [BD_NovaMarket]      FROM DISK = N'<ruta>\BD_NovaMarket_LOG_<GUID>.trn'  WITH RECOVERY, CHECKSUM;
+```
 
 
 # Actividad 3. Selección del modo de recuperación
