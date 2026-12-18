@@ -118,7 +118,7 @@ En las clases 14 y 15 trabajamos principalmente con los modos completo (`FULL`) 
 | ¿Permite `BACKUP LOG`? | Sí. | Sí. | No, porque SQL Server lo trunca automáticamente. |
 | Restaurar a un punto en el tiempo (`STOPAT`) | Sí, a cualquier momento dentro de la cadena de respaldos. | Solo en parte. Si el backup del log incluye una operación masiva, no deja detenerse en un punto intermedio de ese archivo (solo al final). | No. Solo se puede volver al último backup completo o diferencial. |
 | Riesgo de perder datos | Bajo, siempre que se haga backup del log seguido. | Bajo en el día a día, pero mayor si falla un archivo de datos después de una carga masiva sin respaldo. | Alto, porque se pierde todo lo que pasó desde el último backup completo o diferencial. |
-| Espacio que usa el `.ldf` | Puede crecer bastante si uno se olvida de respaldar el log. | Crece menos en cargas masivas, pero igual hay que respaldar el log para liberar espacio. | Bajo, usa menos disco. |
+| Espacio que usa el `.ldf` | Puede crecer bastante si uno se olvida de respaldar el log. | Menor en cargas masivas, pero igual hay que respaldar el log para liberar espacio. | Bajo, usa menos disco. |
 | Mantenimiento | Mayor, porque hay que programar y cuidar la secuencia de backups del log. | Alto, porque hay que estar pendiente de cuándo se hacen cargas masivas. | Bajo, casi no pide administración. |
 | Velocidad en cargas masivas | Un poco más lenta, ya que escribe todo en el log. | Más rápida por el registro mínimo. | Rápida por el registro mínimo. |
 | ¿Sirve para `BD_NovaMarket`? | Sí, es el que elegimos. | Solo serviría para una carga grande puntual. | No conviene para las ventas diarias. |
