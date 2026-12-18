@@ -196,14 +196,14 @@ GO
 ## 5. Evidencias
 
 * **Resultado en T-SQL:** captura de SSMS 22 mostrando `BD_NovaMarket`, `FULL` y `ONLINE` en la pestaña *Resultados*, y el mensaje sin errores en *Mensajes*.
-
-### RESULTADO 1: <img width="619" height="903" alt="{B45B6935-9C08-45CB-BAD8-2CE1AA5B82F1}" src="https://github.com/user-attachments/assets/5b329cc7-5751-400e-976a-80a0a1fe77f0" />
+### RESULTADO 1: 
+<img width="619" height="903" alt="{B45B6935-9C08-45CB-BAD8-2CE1AA5B82F1}" src="https://github.com/user-attachments/assets/5b329cc7-5751-400e-976a-80a0a1fe77f0" />
 
 
 
 * **Propiedades en SSMS 22:** captura de *Propiedades de Bases de Datos → Opciones* con **Modo de recuperación** en **Completo**.
-
-### RESULTADO 2: <img width="736" height="275" alt="{6CAC51CE-2A0B-4899-82CE-0120A4DD7789}" src="https://github.com/user-attachments/assets/d1a0ebdf-ef59-4f80-8200-e516eb98034b" />
+### RESULTADO 2: 
+<img width="736" height="275" alt="{6CAC51CE-2A0B-4899-82CE-0120A4DD7789}" src="https://github.com/user-attachments/assets/d1a0ebdf-ef59-4f80-8200-e516eb98034b" />
 
 
 
