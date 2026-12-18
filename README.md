@@ -101,6 +101,113 @@ Siguiendo la dinámica de trabajo en SQL Server Management Studio (SSMS) vista e
 
 
 
+
+
+
+# Actividad 3. Selección del modo de recuperación
+
+Hecha por Andrés Francisco Pimentel Saldaña
+
+## 1. Comparación de los modos de recuperación en SQL Server
+
+En las clases 14 y 15 trabajamos principalmente con los modos completo (`FULL`) y simple (`SIMPLE`). Como la evaluación pide comparar los tres que existen en SQL Server, también revisamos el de registro masivo (`BULK_LOGGED`) para decidir cuál le conviene más a `BD_NovaMarket` (*NovaMarket S.A.C.*).
+
+| Aspecto | Completa (`FULL`) | Registro masivo (`BULK_LOGGED`) | Simple (`SIMPLE`) |
+| :--- | :--- | :--- | :--- |
+| Qué guarda en el `.ldf` | Todas las transacciones completas. | Las operaciones normales completas y lo mínimo en cargas masivas (por ejemplo, `BULK INSERT` o `SELECT INTO`). | Registra lo mínimo y va liberando el espacio del log solo después del `COMMIT`. |
+| ¿Permite `BACKUP LOG`? | Sí. | Sí. | No, porque SQL Server lo trunca automáticamente. |
+| Restaurar a un punto en el tiempo (`STOPAT`) | Sí, a cualquier momento dentro de la cadena de respaldos. | Solo en parte. Si el backup del log incluye una operación masiva, no deja detenerse en un punto intermedio de ese archivo (solo al final). | No. Solo se puede volver al último backup completo o diferencial. |
+| Riesgo de perder datos | Bajo, siempre que se haga backup del log seguido. | Bajo en el día a día, pero mayor si falla un archivo de datos después de una carga masiva sin respaldo. | Alto, porque se pierde todo lo que pasó desde el último backup completo o diferencial. |
+| Espacio que usa el `.ldf` | Puede crecer bastante si uno se olvida de respaldar el log. | Crece menos en cargas masivas, pero igual hay que respaldar el log para liberar espacio. | Bajo, usa menos disco. |
+| Mantenimiento | Mayor, porque hay que programar y cuidar la secuencia de backups del log. | Alto, porque hay que estar pendiente de cuándo se hacen cargas masivas. | Bajo, casi no pide administración. |
+| Velocidad en cargas masivas | Un poco más lenta, ya que escribe todo en el log. | Más rápida por el registro mínimo. | Rápida por el registro mínimo. |
+| ¿Sirve para `BD_NovaMarket`? | Sí, es el que elegimos. | Solo serviría para una carga grande puntual. | No conviene para las ventas diarias. |
+
+## 2. Qué modo elegimos y por qué
+
+Para **`BD_NovaMarket`** decidimos usar el **modo de recuperación completa (`FULL`)**.
+
+* **Por qué descartamos `SIMPLE`:** en *NovaMarket S.A.C.* los datos cambian todos los días (clientes, precios, stock, pedidos y el historial en `AuditoriaProductos`). Si usamos `SIMPLE` y pasa el problema más común que identificamos en la Actividad 1 (por ejemplo, un `DELETE` o `UPDATE` sin `WHERE`), perderíamos todas las ventas hechas después del último backup completo o diferencial porque no habría backup del log ni forma de volver a un minuto antes del error.
+* **Por qué no dejamos `BULK_LOGGED` como fijo:** el negocio no se dedica solo a subir archivos gigantes por lotes, sino a registrar ventas todo el día. Si lo dejamos en `BULK_LOGGED`, cuando se ejecute alguna operación masiva perderíamos la opción de restaurar a un punto exacto en ese intervalo de log. Como vimos en la sesión 13 con el permiso `BULK INSERT` (rol `bulkadmin`), solo valdría la pena cambiar a `BULK_LOGGED` un momento para una carga grande inicial y luego regresar rápido a `FULL` haciendo un backup.
+* **Por qué nos quedamos con `FULL`:**
+  * Es el único que nos deja aplicar los backups de log cada 2 horas de la Actividad 2 y usar `STOPAT` para deshacer un borrado o actualización equivocada sin perder las ventas buenas del día.
+  * También protege los cambios que guarda el trigger `trg_AuditoriaCambioPrecio` en `AuditoriaProductos`, junto con el resto de operaciones.
+  * Va de la mano con lo que planteó el grupo en las actividades 1 y 2 (`FULL` semanal + `DIFFERENTIAL` diario + `LOG` cada 2 horas).
+
+## 3. Qué implica trabajar en modo `FULL`
+
+Elegir `FULL` nos da más seguridad, pero también nos obliga a cuidar algunas cosas en la práctica:
+
+1. **No olvidarse de respaldar el log:** como SQL Server no borra el registro de transacciones solo, el archivo `.ldf` puede seguir creciendo hasta llenar el disco. Por eso es clave hacer el `BACKUP LOG` cada 2 horas que pusimos en la Actividad 2.
+2. **No romper la cadena de respaldos:** los backups tienen que seguir un orden (`FULL` base, luego `DIFFERENTIAL` y los `LOG`). Si alguien cambia el modo a `SIMPLE` y después regresa a `FULL`, la cadena anterior deja de servir y toca sacar un nuevo backup completo. Por eso (siguiendo la idea de privilegios mínimos de la sesión 13) un usuario operativo como `rol_OperadorVentas` no debería poder cambiar esta configuración.
+3. **Hacer el primer backup completo:** poner la base en `FULL` no basta por sí solo; SQL Server empieza a llevar la cadena real del log recién después del primer `BACKUP DATABASE` completo.
+4. **Aceptar un poco más de uso de disco:** guardar todo detalle en el log escribe más datos que en `SIMPLE`, pero para una tienda donde cada pedido y cambio de stock importa, ese espacio extra vale la pena.
+
+## 4. Configuración y verificación del modelo elegido
+
+### Por script T-SQL (`sql/03_modo_recuperacion.sql`)
+
+Primero debe estar creada `BD_NovaMarket`. Se usa `USE master;` porque el script consulta `sys.databases` y cambia una propiedad general de la base con `ALTER DATABASE`.
+
+```sql
+-- Actividad 3: Configuración y verificación del modo de recuperación
+
+USE master;
+GO
+
+-- Ver en qué modo está antes de aplicar cambios
+SELECT
+    name AS BaseDeDatos,
+    recovery_model_desc AS ModoActual,
+    state_desc AS Estado
+FROM sys.databases
+WHERE name = 'BD_NovaMarket';
+GO
+
+-- Poner la base en modo FULL si ya existe en la instancia
+IF DB_ID('BD_NovaMarket') IS NOT NULL
+BEGIN
+    ALTER DATABASE BD_NovaMarket SET RECOVERY FULL;
+    PRINT 'BD_NovaMarket quedó configurada en modo FULL.';
+END
+ELSE
+BEGIN
+    PRINT 'No se encontró BD_NovaMarket. Ejecuta primero el script que la crea.';
+END
+GO
+
+-- Volver a consultar para comprobar que quedó en FULL
+SELECT
+    name AS BaseDeDatos,
+    recovery_model_desc AS ModoVerificado,
+    state_desc AS Estado
+FROM sys.databases
+WHERE name = 'BD_NovaMarket';
+GO
+```
+
+### Desde la interfaz de SSMS 22
+
+1. Conectarse a la instancia en SSMS 22 y abrir **Bases de datos (*Databases*)** en el Explorador de objetos.
+2. Clic derecho en **`BD_NovaMarket`** y entrar a **Propiedades (*Properties*)**.
+3. Ir a **Opciones (*Options*)** en el menú de la izquierda.
+4. En **Modo de recuperación (*Recovery model*)**, revisar que salga **Completa (*Full*)** (si sale otro, cambiarlo) y darle a **Aceptar (*OK*)**.
+
+## 5. Evidencias
+
+* **Resultado en T-SQL:** captura de SSMS 22 mostrando `BD_NovaMarket`, `FULL` y `ONLINE` en la pestaña *Results*, y el mensaje sin errores en *Messages*.
+
+resultado 1:
+
+* **Propiedades en SSMS 22:** captura de *Database Properties → Options* con **Recovery model** en **Full**.
+
+resultado 2:
+
+
+
+
+
+
 # Actividad 4:
 **Responsable:** Matias Manuel Solano Pino
 
