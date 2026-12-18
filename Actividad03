@@ -1,0 +1,34 @@
+-- Actividad 3: Configuración y verificación del modo de recuperación
+
+USE master;
+GO
+
+-- Ver en qué modo está antes de aplicar cambios
+SELECT
+    name AS BaseDeDatos,
+    recovery_model_desc AS ModoActual,
+    state_desc AS Estado
+FROM sys.databases
+WHERE name = 'BD_NovaMarket';
+GO
+
+-- Poner la base en modo FULL si ya existe en la instancia
+IF DB_ID('BD_NovaMarket') IS NOT NULL
+BEGIN
+    ALTER DATABASE BD_NovaMarket SET RECOVERY FULL;
+    PRINT 'BD_NovaMarket quedó configurada en modo FULL.';
+END
+ELSE
+BEGIN
+    PRINT 'No se encontró BD_NovaMarket. Ejecuta primero el script que la crea.';
+END
+GO
+
+-- Volver a consultar para comprobar que quedó en FULL
+SELECT
+    name AS BaseDeDatos,
+    recovery_model_desc AS ModoVerificado,
+    state_desc AS Estado
+FROM sys.databases
+WHERE name = 'BD_NovaMarket';
+GO
