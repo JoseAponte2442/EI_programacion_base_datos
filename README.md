@@ -73,7 +73,7 @@ La solución integra los componentes desarrollados hasta el corte para proteger 
 +-----------------------------------------------------------------------------------+
 
 ```
-## Actividad 2. Diseño de la estrategia de copias de seguridad
+# Actividad 2. Diseño de la estrategia de copias de seguridad
 
 ### 1. Estrategia de copias de seguridad para `BD_NovaMarket`
 
@@ -101,7 +101,7 @@ Siguiendo la dinámica de trabajo en SQL Server Management Studio (SSMS) vista e
 
 
 
-### Actividad 4:
+# Actividad 4:
 **Responsable:** Matias Manuel Solano Pino
 
 Para demostrar que la estrategia de respaldo funciona de manera real y reproducible, se ejecutó un ciclo completo de contingencia controlada sobre la base de datos **`EmpresaComercialDB`** (configurada en modo de recuperación `FULL`):
