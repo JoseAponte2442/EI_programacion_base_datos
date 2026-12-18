@@ -1,143 +1,134 @@
-
--- 1. CREACIÓN DE LA BASE DE DATOS Y TABLAS
+-- 0. CREACIÓN DE BD_NovaMarket
 USE master;
 GO
 
-IF DB_ID('EmpresaComercialDB') IS NOT NULL
+IF DB_ID('BD_NovaMarket') IS NULL
 BEGIN
-    ALTER DATABASE EmpresaComercialDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-    DROP DATABASE EmpresaComercialDB;
+    CREATE DATABASE BD_NovaMarket;
 END
 GO
 
-CREATE DATABASE EmpresaComercialDB;
+ALTER DATABASE BD_NovaMarket SET RECOVERY FULL;
 GO
 
--- Configurar el modo de recuperación en FULL
-ALTER DATABASE EmpresaComercialDB SET RECOVERY FULL;
+USE BD_NovaMarket;
 GO
 
-USE EmpresaComercialDB;
+-- Tablas operativas
+IF OBJECT_ID('dbo.Ventas', 'U') IS NOT NULL DROP TABLE dbo.Ventas;
+IF OBJECT_ID('dbo.Clientes', 'U') IS NOT NULL DROP TABLE dbo.Clientes;
+IF OBJECT_ID('dbo.Productos', 'U') IS NOT NULL DROP TABLE dbo.Productos;
 GO
 
 CREATE TABLE dbo.Clientes (
     ClienteID INT IDENTITY(1,1) PRIMARY KEY,
-    Nombres NVARCHAR(100) NOT NULL,
-    Correo NVARCHAR(120) UNIQUE NOT NULL,
-    Telefono NVARCHAR(20) NULL,
-    FechaRegistro DATETIME DEFAULT GETDATE()
+    Nombre NVARCHAR(50),
+    Apellido NVARCHAR(50),
+    Ciudad NVARCHAR(50)
 );
-GO
 
 CREATE TABLE dbo.Productos (
     ProductoID INT IDENTITY(1,1) PRIMARY KEY,
-    Nombre NVARCHAR(100) NOT NULL,
-    Categoria NVARCHAR(50) NOT NULL,
-    Precio DECIMAL(10,2) NOT NULL CHECK (Precio > 0),
-    Stock INT NOT NULL CHECK (Stock >= 0)
+    NombreProducto NVARCHAR(50),
+    Precio MONEY,
+    Stock INT
+);
+
+CREATE TABLE dbo.Ventas (
+    VentaID INT IDENTITY(1,1) PRIMARY KEY,
+    ClienteID INT FOREIGN KEY REFERENCES dbo.Clientes(ClienteID),
+    ProductoID INT FOREIGN KEY REFERENCES dbo.Productos(ProductoID),
+    Cantidad INT,
+    FechaVenta DATETIME
 );
 GO
 
-CREATE TABLE dbo.Operaciones (
-    OperacionID INT IDENTITY(1,1) PRIMARY KEY,
-    ClienteID INT NOT NULL,
-    ProductoID INT NOT NULL,
-    Cantidad INT NOT NULL CHECK (Cantidad > 0),
-    Total DECIMAL(12,2) NOT NULL CHECK (Total >= 0),
-    FechaOperacion DATETIME DEFAULT GETDATE(),
-    CONSTRAINT FK_Operaciones_Clientes FOREIGN KEY (ClienteID) REFERENCES dbo.Clientes(ClienteID),
-    CONSTRAINT FK_Operaciones_Productos FOREIGN KEY (ProductoID) REFERENCES dbo.Productos(ProductoID)
-);
+INSERT INTO dbo.Clientes (Nombre, Apellido, Ciudad)
+VALUES 
+    ('Carlos', 'Mendoza', 'Lima'),
+    ('Lucia', 'Fernandez', 'Arequipa'),
+    ('Jorge', 'Paredes', 'Trujillo'),
+    ('Mariana', 'Torres', 'Lima'),
+    ('Ricardo', 'Gomez', 'Cusco');
+
+INSERT INTO dbo.Productos (NombreProducto, Precio, Stock)
+VALUES 
+    ('Laptop HP', 2500.00, 15),
+    ('Monitor Samsung', 650.00, 25),
+    ('Teclado Mecanico', 180.00, 40),
+    ('Mouse Inalambrico', 75.00, 50),
+    ('Impresora Epson', 820.00, 10);
+
+INSERT INTO dbo.Ventas (ClienteID, ProductoID, Cantidad, FechaVenta)
+VALUES 
+    (1, 1, 1, '2026-11-10'),
+    (1, 4, 2, '2026-11-12'),
+    (2, 2, 1, '2026-11-15'),
+    (3, 3, 3, '2026-11-18'),
+    (4, 5, 1, '2026-11-20');
 GO
 
--- 2. INSERCIÓN DE DATOS DE PRUEBA
-INSERT INTO dbo.Clientes (Nombres, Correo, Telefono) VALUES
-('Ana Torres', 'ana.torres@ejemplo.com', '999111222'),
-('Carlos Ruiz', 'carlos.ruiz@ejemplo.com', '999333444'),
-('Lucia Mendez', 'lucia.mendez@ejemplo.com', '999555666'),
-('Diego Paredes', 'diego.paredes@ejemplo.com', '999777888'),
-('Sofia Castro', 'sofia.castro@ejemplo.com', '999000111');
+-- 1. RESPALDO FULL INICIAL
+USE master;
 GO
 
-INSERT INTO dbo.Productos (Nombre, Categoria, Precio, Stock) VALUES
-('Laptop Empresarial 15"', 'Tecnologia', 3200.00, 15),
-('Monitor 24" Full HD', 'Tecnologia', 650.00, 30),
-('Teclado Mecanico', 'Accesorios', 220.00, 50),
-('Mouse Inalambrico', 'Accesorios', 95.00, 80),
-('Silla Ergonomica', 'Oficina', 780.00, 12);
+BACKUP DATABASE BD_NovaMarket
+TO DISK = 'C:\Backups\BD_NovaMarket_FULL.bak'
+WITH INIT, NAME = 'Respaldo FULL Inicial NovaMarket';
 GO
 
-INSERT INTO dbo.Operaciones (ClienteID, ProductoID, Cantidad, Total) VALUES
-(1, 1, 1, 3200.00),
-(2, 2, 2, 1300.00),
-(3, 3, 1, 220.00),
-(4, 4, 3, 285.00),
-(5, 5, 1, 780.00);
-GO
-
--- 3. RESPALDO FULL INICIAL 
-BACKUP DATABASE EmpresaComercialDB
-TO DISK = 'C:\Backups\EmpresaComercialDB_FULL.bak'
-WITH INIT, NAME = 'Respaldo FULL Inicial';
-GO
-
--- 4. ESTADO ANTES DEL INCIDENTE
-USE EmpresaComercialDB;
+-- 2. ESTADO ANTES DEL INCIDENTE
+USE BD_NovaMarket;
 GO
 
 SELECT 'Clientes' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Clientes
 UNION ALL
 SELECT 'Productos', COUNT(*) FROM dbo.Productos
 UNION ALL
-SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
+SELECT 'Ventas', COUNT(*) FROM dbo.Ventas;
 
-SELECT * FROM dbo.Operaciones;
+SELECT * FROM dbo.Ventas;
 
 SELECT GETDATE() AS HoraAntesDelIncidente;
 GO
 
--- 5. SIMULACIÓN DEL INCIDENTE CONTROLADO
-USE EmpresaComercialDB;
+-- 3. SIMULACIÓN DEL INCIDENTE CONTROLADO
+USE BD_NovaMarket;
 GO
 
 -- Error simulado: borrado accidental sin WHERE
-DELETE FROM dbo.Operaciones;
+DELETE FROM dbo.Ventas;
 
--- Verificar pérdida de registros
-SELECT 'Operaciones' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Operaciones;
+-- Verificar pérdida de registros 
+SELECT 'Ventas' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Ventas;
 GO
 
--- 6. PROCEDIMIENTO DE RESTAURACIÓN 
+-- 4. PROCEDIMIENTO DE RESTAURACIÓN 
 USE master;
 GO
 
--- Cerrar conexiones activas
-ALTER DATABASE EmpresaComercialDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+ALTER DATABASE BD_NovaMarket SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
 GO
 
--- Restaurar desde el respaldo FULL
-RESTORE DATABASE EmpresaComercialDB
-FROM DISK = 'C:\Backups\EmpresaComercialDB_FULL.bak'
+RESTORE DATABASE BD_NovaMarket
+FROM DISK = 'C:\Backups\BD_NovaMarket_FULL.bak'
 WITH RECOVERY, REPLACE;
 GO
 
--- Volver a modo multiusuario
-ALTER DATABASE EmpresaComercialDB SET MULTI_USER;
+ALTER DATABASE BD_NovaMarket SET MULTI_USER;
 GO
 
--- 7. VERIFICACIÓN FINAL DE INTEGRIDAD Y DATOS
-USE EmpresaComercialDB;
+-- 5. VERIFICACIÓN FINAL DE INTEGRIDAD Y DATOS
+USE BD_NovaMarket;
 GO
 
--- Validar integridad física y lógica
-DBCC CHECKDB ('EmpresaComercialDB') WITH NO_INFOMSGS;
+DBCC CHECKDB ('BD_NovaMarket') WITH NO_INFOMSGS;
 
--- Comprobar que los datos volvieron a su estado original
 SELECT 'Clientes' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Clientes
 UNION ALL
 SELECT 'Productos', COUNT(*) FROM dbo.Productos
 UNION ALL
-SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
+SELECT 'Ventas', COUNT(*) FROM dbo.Ventas;
 
-SELECT * FROM dbo.Operaciones;
+SELECT * FROM dbo.Ventas;
 GO
