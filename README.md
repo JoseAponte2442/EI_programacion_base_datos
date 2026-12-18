@@ -209,7 +209,7 @@ resultado 2: <img width="736" height="275" alt="{6CAC51CE-2A0B-4899-82CE-0120A4D
 
 
 
-### Actividad 4:
+# Actividad 4:
 **Responsable:** Matias Manuel Solano Pino
 
 Para demostrar que la estrategia de respaldo funciona de manera real y reproducible, se ejecutó un ciclo completo de contingencia controlada sobre la base de datos **`BD_NovaMarket`** (configurada en modo de recuperación `FULL`):
