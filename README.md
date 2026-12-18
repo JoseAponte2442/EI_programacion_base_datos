@@ -207,19 +207,18 @@ resultado 2:
 
 
 
-
-# Actividad 4:
+### Actividad 4:
 **Responsable:** Matias Manuel Solano Pino
 
-Para demostrar que la estrategia de respaldo funciona de manera real y reproducible, se ejecutó un ciclo completo de contingencia controlada sobre la base de datos **`EmpresaComercialDB`** (configurada en modo de recuperación `FULL`):
+Para demostrar que la estrategia de respaldo funciona de manera real y reproducible, se ejecutó un ciclo completo de contingencia controlada sobre la base de datos **`BD_NovaMarket`** (configurada en modo de recuperación `FULL`):
 
 #### 1. Preparación y estado inicial
-* Se creó la base de datos `EmpresaComercialDB` con las tablas `dbo.Clientes`, `dbo.Productos` y `dbo.Operaciones`, cargando **5 registros de prueba** en cada tabla.
-* Se generó un respaldo completo inicial en `C:\Backups\EmpresaComercialDB_FULL.bak`:
+* Se creó la base de datos `BD_NovaMarket` con las tablas operativas `dbo.Clientes`, `dbo.Productos` y `dbo.Ventas`, cargando **5 registros de prueba** en cada tabla.
+* Se generó un respaldo completo inicial en `C:\Backups\BD_NovaMarket_FULL.bak`:
   ```sql
-  BACKUP DATABASE EmpresaComercialDB
-  TO DISK = 'C:\Backups\EmpresaComercialDB_FULL.bak'
-  WITH INIT, NAME = 'Respaldo FULL Inicial';
+  BACKUP DATABASE BD_NovaMarket
+  TO DISK = 'C:\Backups\BD_NovaMarket_FULL.bak'
+  WITH INIT, NAME = 'Respaldo FULL Inicial NovaMarket';
   ```
 * Se ejecutaron consultas de validación para documentar los conteos antes del incidente (`5` registros por tabla) y registrar la fecha/hora exacta previa al error:
   ```sql
@@ -227,70 +226,67 @@ Para demostrar que la estrategia de respaldo funciona de manera real y reproduci
   UNION ALL
   SELECT 'Productos', COUNT(*) FROM dbo.Productos
   UNION ALL
-  SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
+  SELECT 'Ventas', COUNT(*) FROM dbo.Ventas;
 
   SELECT GETDATE() AS HoraAntesDelIncidente;
   ```
 
 #### 2. Simulación del incidente controlado
-* Se simuló un error operativo frecuente ejecutando un borrado accidental sin cláusula `WHERE` y se verificó la pérdida de datos (`0` filas en `dbo.Operaciones`):
+* Se simuló un error operativo frecuente ejecutando un borrado accidental sin cláusula `WHERE` en `dbo.Ventas` y se verificó la pérdida total de los registros (`0` filas):
   ```sql
-  DELETE FROM dbo.Operaciones;
+  DELETE FROM dbo.Ventas;
 
-  SELECT 'Operaciones' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Operaciones;
+  SELECT 'Ventas' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Ventas;
   ```
 
 #### 3. Procedimiento de restauración
-Desde la base `master`, se ejecutaron los siguientes pasos para cerrar conexiones activas, restaurar los datos desde el respaldo `FULL` y devolver la base a modo multiusuario:
+Desde la base `master`, se cerraron las conexiones activas, se restauró la base de datos desde el respaldo `FULL` y se devolvió a modo multiusuario:
 ```sql
 USE master;
 GO
 
-ALTER DATABASE EmpresaComercialDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+ALTER DATABASE BD_NovaMarket SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
 GO
 
-RESTORE DATABASE EmpresaComercialDB
-FROM DISK = 'C:\Backups\EmpresaComercialDB_FULL.bak'
+RESTORE DATABASE BD_NovaMarket
+FROM DISK = 'C:\Backups\BD_NovaMarket_FULL.bak'
 WITH RECOVERY, REPLACE;
 GO
 
-ALTER DATABASE EmpresaComercialDB SET MULTI_USER;
+ALTER DATABASE BD_NovaMarket SET MULTI_USER;
 GO
 ```
 
 #### 4. Verificación final
-* Se validó la integridad física y lógica de la base de datos con `DBCC CHECKDB` y se repitieron las consultas de conteo, comprobando que `dbo.Operaciones` recuperó sus **5 registros** exactamente como estaban antes del incidente:
+* Se validó la integridad física y lógica de la base de datos con `DBCC CHECKDB` y se repitieron las consultas de conteo, comprobando que `dbo.Ventas` recuperó sus **5 registros** exactamente como estaban antes del incidente:
   ```sql
-  USE EmpresaComercialDB;
+  USE BD_NovaMarket;
   GO
 
-  DBCC CHECKDB ('EmpresaComercialDB') WITH NO_INFOMSGS;
+  DBCC CHECKDB ('BD_NovaMarket') WITH NO_INFOMSGS;
 
   SELECT 'Clientes' AS Tabla, COUNT(*) AS TotalRegistros FROM dbo.Clientes
   UNION ALL
   SELECT 'Productos', COUNT(*) FROM dbo.Productos
   UNION ALL
-  SELECT 'Operaciones', COUNT(*) FROM dbo.Operaciones;
+  SELECT 'Ventas', COUNT(*) FROM dbo.Ventas;
   ```
 
-
 #### Evidencias de la Actividad 4
+*  Creación del respaldo FULL inicial.
+  <img width="1488" height="909" alt="image" src="https://github.com/user-attachments/assets/87d4e511-210a-4342-ad4e-c84a291f6e19" />
+
+*  Conteos iniciales y fecha/hora antes del error.
+  <img width="1489" height="906" alt="image" src="https://github.com/user-attachments/assets/c0a49664-411e-4bf5-9dc0-02cc0de927c2" />
+
+*  Ejecución de `DELETE` sin `WHERE` en `Ventas` y pérdida de datos.
+  <img width="1489" height="914" alt="image" src="https://github.com/user-attachments/assets/d184131c-d6e5-4d29-b590-3321ca753fe8" />
+
+*  Mensajes de `RESTORE DATABASE` exitoso en SSMS.
+  <img width="1488" height="911" alt="image" src="https://github.com/user-attachments/assets/edb1ebfe-bb03-46cb-a5c0-5ec4a29ca3e2" />
+
+*  Resultado de `DBCC CHECKDB` y conteos recuperados.
+  <img width="1490" height="902" alt="image" src="https://github.com/user-attachments/assets/24d0e663-8dcb-4f42-8008-f70cb218c3d5" />
 
 
-**1. Estado antes del incidente**
-![Estado inicial](<img width="1487" height="907" alt="image" src="https://github.com/user-attachments/assets/d352ed8b-81e8-45a8-b3d1-6d0487822486" />
-)
-
-**2. Incidente simulado (DELETE sin WHERE)**
-![Incidente](<img width="1485" height="907" alt="image" src="https://github.com/user-attachments/assets/94d56af7-a78b-4d67-9197-07b38027d852" />
-)
-
-**3. Restauración exitosa**
-![Restauración](<img width="1489" height="912" alt="image" src="https://github.com/user-attachments/assets/eaa84d46-db1d-49e7-a1e2-5cace4fbc9d4" />
-)
-
-**4. Verificación final y conteos recuperados**
-![Verificación](<img width="1485" height="914" alt="image" src="https://github.com/user-attachments/assets/218c0f5c-8900-4283-addf-0cfb6106f910" />
-)
-  
 
