@@ -73,7 +73,7 @@ La solución integra los componentes desarrollados hasta el corte para proteger 
 +-----------------------------------------------------------------------------------+
 
 ```
-# Estrategia y Respaldos SQL Server — `BD_NovaMarket`
+# ACTIVIDAD 2
 
 Estrategia de continuidad operativa y script T-SQL reproducible (`scripts/backup_bd_novamarket.sql`) para respaldar y auditar **`BD_NovaMarket`** en **SQL Server** mediante copias **FULL**, **DIFFERENTIAL** y **TRANSACTION LOG** con `CHECKSUM` y trazabilidad en `msdb`.
 
