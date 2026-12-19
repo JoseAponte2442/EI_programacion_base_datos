@@ -1,4 +1,5 @@
-# Actividad 1. Diagnóstico integral y riesgos organizacionales
+# Evaluación integral de Programación avanzada de base de datos
+
 
 
 ## Integrantes del equipo
@@ -11,7 +12,8 @@
 | 4  | Jhonn Paul Ccasani Enciso            | 44061898@mail.isil.pe |  0%    |
 | 5  | Matias Manuel Solano Pinto           | 74363124@mail.isil.com |  100%    |
 
-
+## Link de youtube: https://youtu.be/n-agTA1qsiw
+# Actividad 1. Diagnóstico integral y riesgos organizacionales
 ## 1. Diagnóstico del caso organizacional
 La organización **NovaMarket S.A.C.** administra sus operaciones comerciales —registro de clientes, gestión de catálogo de productos, emisión de pedidos y control de inventario— mediante una base de datos transaccional en **Microsoft SQL Server** denominada `BD_NovaMarket`. 
 
